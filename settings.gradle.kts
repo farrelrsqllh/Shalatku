@@ -22,5 +22,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Shalatku"
+rootProject.name = "ShalatKu"
 include(":app")
+ 

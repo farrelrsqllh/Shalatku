@@ -1,8 +1,11 @@
 package com.example.shalatku
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
@@ -18,26 +21,39 @@ import androidx.compose.ui.unit.dp
 fun TrackerScreen(
     prayers: List<Prayer>,
     donePrayers: List<String>,
-    doneCount: Int,
     onToggle: (String) -> Unit,
-    onClear: () -> Unit,
+    onClear: () -> Unit, // Tambahan HW12 Part A
+    onPrayerClick: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Column(modifier.padding(16.dp)) {
-        Text("Prayer Tracker", style = MaterialTheme.typography.headlineMedium)
-        Text(
-            "$doneCount of ${prayers.size} prayers done today",
-            style = MaterialTheme.typography.bodyLarge
-        )
-        Spacer(Modifier.height(8.dp))
+    Column(modifier = modifier.padding(16.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Prayer Tracker", style = MaterialTheme.typography.headlineMedium)
 
-        Button(onClick = onClear) {
-            Text("Clear all")
+            // HW12 Part A: Tombol Clear All
+            Button(onClick = onClear) {
+                Text("Clear All")
+            }
         }
 
+        Text(
+            "${donePrayers.size} of ${prayers.size} prayers done today",
+            style = MaterialTheme.typography.bodyLarge
+        )
         Spacer(Modifier.height(16.dp))
+
         prayers.forEach { prayer ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onPrayerClick(prayer.name) }
+                    .padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Checkbox(
                     checked = prayer.name in donePrayers,
                     onCheckedChange = { onToggle(prayer.name) }

@@ -7,8 +7,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -21,37 +21,47 @@ import androidx.compose.ui.unit.dp
 fun TasbihScreen(
     count: Int,
     rounds: Int,
-    roundSize: Int,
+    target: Int,
     onIncrement: () -> Unit,
     onReset: () -> Unit,
-    onSelectRoundSize: (Int) -> Unit,
+    onSetTarget: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
-        modifier.fillMaxSize().padding(16.dp),
+        modifier = modifier
+            .fillMaxSize()
+            .padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
         Text("Tasbih", style = MaterialTheme.typography.headlineMedium)
-        Spacer(Modifier.height(8.dp))
-        Text("Rounds: $rounds", style = MaterialTheme.typography.bodyLarge)
+
+        // Tampilkan putaran/rounds
+        Text("Rounds: $rounds", style = MaterialTheme.typography.titleMedium)
+
         Spacer(Modifier.height(16.dp))
-        Text("$count / $roundSize", style = MaterialTheme.typography.displayLarge)
+
+        // Tampilkan hitungan / target (contoh: 5 / 33)
+        Text("$count / $target", style = MaterialTheme.typography.displayLarge)
+
+        Spacer(Modifier.height(16.dp))
+
+        // HW12 Part B: Pilihan Target (33, 99, 100)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(33, 99, 100).forEach { size ->
+                FilterChip(
+                    selected = (target == size),
+                    onClick = { onSetTarget(size) },
+                    label = { Text("$size") }
+                )
+            }
+        }
+
         Spacer(Modifier.height(24.dp))
+
+        // Memanggil lambda fungsi dari ViewModel
         Button(onClick = onIncrement) { Text("+1") }
         Spacer(Modifier.height(8.dp))
         OutlinedButton(onClick = onReset) { Text("Reset") }
-        Spacer(Modifier.height(16.dp))
-        Row(horizontalArrangement = Arrangement.Center) {
-            listOf(33, 99, 100).forEach { size ->
-                OutlinedButton(
-                    onClick = { onSelectRoundSize(size) },
-                    enabled = roundSize != size
-                ) {
-                    Text("$size")
-                }
-                Spacer(Modifier.width(8.dp))
-            }
-        }
     }
 }

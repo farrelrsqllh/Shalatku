@@ -6,8 +6,5 @@ data class SalatKuUiState(
     val selectedDay: Int = 0,
     val tasbihCount: Int = 0,
     val completedRounds: Int = 0,
-    val roundSize: Int = 33,
-) {
-    val doneCount: Int
-        get() = donePrayers.size
-}
+    val roundSize: Int = 33
+)
