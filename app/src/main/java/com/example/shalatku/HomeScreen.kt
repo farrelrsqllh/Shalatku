@@ -4,10 +4,16 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -18,28 +24,95 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun HomeScreen(
     prayers: List<Prayer>,
-    selectedDay: Int = 0,               // Parameter baru untuk M12
-    onSelectDay: (Int) -> Unit = {},    // Parameter baru untuk M12
+    selectedDay: Int,
+    onSelectDay: (Int) -> Unit,
+    isLoading: Boolean,
+    errorMessage: String?,
+    reminder: String?,
+    qiblaDirection: Double?,
+    onLoad: () -> Unit,
+    onLoadWithError: () -> Unit,
+    onCancel: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Column(modifier.padding(16.dp)) {
-        Text("Shalatku", style = MaterialTheme.typography.headlineMedium)
-        Text("Today's prayer times", style = MaterialTheme.typography.bodyMedium)
-        Spacer(Modifier.height(16.dp))
-        prayers.forEach { prayer -> PrayerCard(prayer) }
-    }
-}
+    val days = listOf("Today", "Tomorrow", "Friday")
 
-@Composable
-fun PrayerCard(prayer: Prayer) {
-    Card(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-        Row(
-            Modifier.fillMaxWidth().padding(16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(
+            text = "SalatKu — Daily Prayers",
+            style = MaterialTheme.typography.headlineSmall
+        )
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            days.forEachIndexed { index, label ->
+                FilterChip(
+                    selected = selectedDay == index,
+                    onClick = { onSelectDay(index) },
+                    label = { Text(label) }
+                )
+            }
+        }
+
+        if (isLoading) {
+            CircularProgressIndicator()
+        }
+        errorMessage?.let { msg ->
+            Text(
+                text = "Error: $msg",
+                color = MaterialTheme.colorScheme.error
+            )
+        }
+        reminder?.let { r ->
+            Text(
+                text = r,
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+        qiblaDirection?.let { qibla ->
+            Text(
+                text = "Qibla Direction: $qibla°",
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = onLoad) { Text("Load") }
+            Button(onClick = onLoadWithError) { Text("Load (fail)") }
+            Button(onClick = onCancel) { Text("Cancel") }
+        }
+
+        LazyColumn(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text(prayer.name, style = MaterialTheme.typography.titleMedium)
-            Text(prayer.time, style = MaterialTheme.typography.titleMedium)
+            items(prayers, key = { it.name }) { prayer ->
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text(
+                                text = prayer.name,
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = prayer.time,
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }
