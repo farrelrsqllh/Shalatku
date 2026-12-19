@@ -18,10 +18,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -46,10 +48,29 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+fun NavController.navigateToTopLevel(destination: Any) {
+    navigate(destination) {
+        popUpTo(graph.findStartDestination().id) {
+            saveState = true
+        }
+        launchSingleTop = true
+        restoreState = true
+    }
+}
+
 @Composable
-fun ShalatkuApp(
-    viewModel: SalatKuViewModel = viewModel()
-) {
+fun ShalatkuApp() {
+    val context = LocalContext.current
+    val db = DatabaseProvider.getDatabase(context)
+    val viewModel: SalatKuViewModel = viewModel(
+        factory = SalatKuViewModel.provideFactory(
+            dao = db.prayerLogDao(),
+            tasbihDao = db.tasbihHistoryDao(),
+            settingsRepository = SalatKuSettingsRepository(context),
+            locationProvider = LocationProvider(context)
+        )
+    )
+
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val navController = rememberNavController()
 
@@ -105,8 +126,7 @@ fun ShalatkuApp(
                     qiblaDirection = uiState.qiblaDirection,
                     onLoad = { viewModel.loadPrayers() },
                     onLoadWithError = { viewModel.loadPrayers(shouldFail = true) },
-                    onCancel = viewModel::cancelLoading,
-                    modifier = Modifier
+                    onCancel = viewModel::cancelLoading
                 )
             }
             composable<Tracker> {
@@ -115,8 +135,9 @@ fun ShalatkuApp(
                     donePrayers = uiState.donePrayers,
                     onToggle = viewModel::togglePrayer,
                     onClear = viewModel::clearPrayers,
-                    onPrayerClick = { name -> navController.navigate(PrayerDetail(name)) },
-                    modifier = Modifier
+                    onPrayerClick = { prayerName ->
+                        navController.navigate(PrayerDetail(prayerName))
+                    }
                 )
             }
             composable<Tasbih> {
@@ -126,34 +147,22 @@ fun ShalatkuApp(
                     target = uiState.roundSize,
                     onIncrement = viewModel::incrementTasbih,
                     onReset = viewModel::resetTasbih,
-                    onSetTarget = viewModel::setRoundSize,
-                    modifier = Modifier
+                    onSetTarget = viewModel::setRoundSize
                 )
             }
             composable<Log> {
                 LogScreen(
-                    modifier = Modifier
+                    history = uiState.tasbihHistory
                 )
             }
             composable<PrayerDetail> { backStackEntry ->
-                val route = backStackEntry.toRoute<PrayerDetail>()
+                val detail: PrayerDetail = backStackEntry.toRoute()
+                val prayer = uiState.prayers.find { it.name == detail.name }
                 PrayerDetailScreen(
-                    prayer = getPrayerByName(uiState, route.name),
+                    prayer = prayer,
                     onBack = { navController.popBackStack() }
                 )
             }
         }
     }
-}
-
-private fun NavController.navigateToTopLevel(route: Any) {
-    navigate(route) {
-        popUpTo(Home) { saveState = true }
-        launchSingleTop = true
-        restoreState = true
-    }
-}
-
-fun getPrayerByName(uiState: SalatKuUiState, name: String): Prayer? {
-    return uiState.prayers.find { it.name == name }
 }

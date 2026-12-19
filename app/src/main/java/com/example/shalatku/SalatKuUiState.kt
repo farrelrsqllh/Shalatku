@@ -7,6 +7,7 @@ data class SalatKuUiState(
     val tasbihCount: Int = 0,
     val completedRounds: Int = 0,
     val roundSize: Int = 33,
+    val tasbihHistory: List<TasbihRoundHistory> = emptyList(),
     val isLoading: Boolean = false,
     val errorMessage: String? = null,
     val reminder: String? = null,

@@ -1,7 +1,10 @@
 package com.example.shalatku
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.shalatku.data.PrayerRepository
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -12,8 +15,16 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.IOException
+import java.text.SimpleDateFormat
+import java.time.LocalDate
+import java.util.Date
+import java.util.Locale
 
 class SalatKuViewModel(
+    private val dao: PrayerLogDao,
+    private val tasbihDao: TasbihHistoryDao,
+    private val settingsRepository: SalatKuSettingsRepository,
+    private val locationProvider: LocationProvider,
     private val repository: PrayerRepository = PrayerRepository()
 ) : ViewModel() {
 
@@ -21,6 +32,29 @@ class SalatKuViewModel(
     val uiState: StateFlow<SalatKuUiState> = _uiState.asStateFlow()
 
     private var loadJob: Job? = null
+    private val today: String get() = LocalDate.now().toString()
+
+    init {
+        viewModelScope.launch {
+            dao.observeByDate(today).collect { entries ->
+                val done = entries.filter { it.isDone }.map { it.prayerName }
+                _uiState.update { it.copy(donePrayers = done) }
+            }
+        }
+
+        viewModelScope.launch {
+            settingsRepository.roundSize.collect { size ->
+                _uiState.update { it.copy(roundSize = size) }
+            }
+        }
+
+        // Stage 8 Bonus: Observe 5 riwayat putaran tasbih terakhir dari Room
+        viewModelScope.launch {
+            tasbihDao.observeLastFive().collect { history ->
+                _uiState.update { it.copy(tasbihHistory = history) }
+            }
+        }
+    }
 
     fun loadPrayers(shouldFail: Boolean = false) {
         loadJob?.cancel()
@@ -28,11 +62,14 @@ class SalatKuViewModel(
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
             try {
                 coroutineScope {
+                    val (lat, lon) = locationProvider.getLastLocation()
+
                     val prayersDeferred = async {
-                        if (shouldFail) repository.getPrayersWithFailure() else repository.getPrayers()
+                        if (shouldFail) repository.getPrayersWithFailure()
+                        else repository.getPrayersFromApi(lat, lon)
                     }
                     val reminderDeferred = async { repository.getReminder() }
-                    val qiblaDeferred = async { repository.getQiblaDirection() }
+                    val qiblaDeferred = async { repository.getQiblaDirection(lat, lon) }
 
                     val prayers = prayersDeferred.await()
                     val reminder = reminderDeferred.await()
@@ -58,21 +95,24 @@ class SalatKuViewModel(
         _uiState.update { it.copy(isLoading = false) }
     }
 
-    // --- Fungsi bawaan SalatKu dari assignment sebelumnya ---
-
     fun togglePrayer(prayerName: String) {
-        _uiState.update { state ->
-            val updated = if (prayerName in state.donePrayers) {
-                state.donePrayers - prayerName
-            } else {
-                state.donePrayers + prayerName
-            }
-            state.copy(donePrayers = updated)
+        val isCurrentlyDone = prayerName in _uiState.value.donePrayers
+        viewModelScope.launch {
+            dao.upsert(
+                PrayerLogEntry(
+                    id = (prayerName + today).hashCode(),
+                    prayerName = prayerName,
+                    date = today,
+                    isDone = !isCurrentlyDone
+                )
+            )
         }
     }
 
     fun clearPrayers() {
-        _uiState.update { it.copy(donePrayers = emptyList()) }
+        viewModelScope.launch {
+            dao.clearDate(today)
+        }
     }
 
     fun selectDay(dayIndex: Int) {
@@ -80,16 +120,26 @@ class SalatKuViewModel(
     }
 
     fun incrementTasbih() {
-        _uiState.update { state ->
-            val nextCount = state.tasbihCount + 1
-            if (nextCount >= state.roundSize) {
-                state.copy(
-                    tasbihCount = 0,
-                    completedRounds = state.completedRounds + 1
+        val currentState = _uiState.value
+        val nextCount = currentState.tasbihCount + 1
+        if (nextCount >= currentState.roundSize) {
+            val timestamp = SimpleDateFormat("dd MMM yyyy, HH:mm:ss", Locale.getDefault()).format(Date())
+            viewModelScope.launch {
+                tasbihDao.insertRound(
+                    TasbihRoundHistory(
+                        roundSize = currentState.roundSize,
+                        completedAt = timestamp
+                    )
                 )
-            } else {
-                state.copy(tasbihCount = nextCount)
             }
+            _uiState.update {
+                it.copy(
+                    tasbihCount = 0,
+                    completedRounds = it.completedRounds + 1
+                )
+            }
+        } else {
+            _uiState.update { it.copy(tasbihCount = nextCount) }
         }
     }
 
@@ -99,5 +149,21 @@ class SalatKuViewModel(
 
     fun setRoundSize(size: Int) {
         _uiState.update { it.copy(roundSize = size, tasbihCount = 0) }
+        viewModelScope.launch {
+            settingsRepository.setRoundSize(size)
+        }
+    }
+
+    companion object {
+        fun provideFactory(
+            dao: PrayerLogDao,
+            tasbihDao: TasbihHistoryDao,
+            settingsRepository: SalatKuSettingsRepository,
+            locationProvider: LocationProvider
+        ): ViewModelProvider.Factory = viewModelFactory {
+            initializer {
+                SalatKuViewModel(dao, tasbihDao, settingsRepository, locationProvider)
+            }
+        }
     }
 }
